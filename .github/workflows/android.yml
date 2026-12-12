@@ -124,37 +124,37 @@ jobs:
               || { echo "MISSING libzapret_core.so for $abi" >&2; exit 1; }
           done
 
-      - name: Build hev-socks5-tunnel
+      - name: Fetch hev-socks5-tunnel
         run: |
-          set -o pipefail
+          set -x
           rm -rf /tmp/hev-socks5-tunnel
-          cd /tmp
-          {
-            set -x
-            git clone https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
-            cd /tmp/hev-socks5-tunnel
-            git checkout "$HEV_COMMIT"
-            git submodule update --init --recursive
-            NDK="${ANDROID_NDK_HOME}"
-            "$NDK/ndk-build" clean
-            "$NDK/ndk-build" APP_MODULES=hev-socks5-tunnel -j"$(nproc)"
-            echo "=== hev outputs ==="
-            find libs -type f -name "*.so" | sort
-            for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-              test -f "libs/$abi/libhev-socks5-tunnel.so" \
-                || { echo "MISSING libhev-socks5-tunnel.so for $abi" >&2; exit 1; }
-              cp "libs/$abi/libhev-socks5-tunnel.so" "$OLDPWD/android/app/src/main/jniLibs/$abi/"
-            done
-          } 2>&1 | tee "$RUNNER_WORKSPACE/hev-build-ci.log"
+          git clone https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
+          cd /tmp/hev-socks5-tunnel
+          git checkout "$HEV_COMMIT"
+          git submodule update --init --recursive
+          cd /tmp/hev-socks5-tunnel
+          find . -type d -name .git | head
+          ls src/core/include third-part/yaml/include third-part/lwip/src/include third-part/hev-task-system/include | head -40
 
-      - name: Push hev build log on failure
-        if: failure()
+      - name: Build hev-socks5-tunnel .so
         run: |
-          git config user.name "Arena"
-          git config user.email "arena@local"
-          git add hev-build-ci.log || true
-          git -c user.email=arena@local -c user.name="Arena" commit -m "ci: hev build log (temporary)" || echo "nothing to commit"
-          git push origin HEAD:${{ github.head_ref || 'arena/0c0db481-zapret-discord-youtube-mobile' }} || echo "push failed"
+          set -x
+          cd /tmp/hev-socks5-tunnel
+          NDK="${ANDROID_NDK_HOME}"
+          "$NDK/ndk-build" clean
+          "$NDK/ndk-build" APP_MODULES=hev-socks5-tunnel -j"$(nproc)"
+          find libs -type f -name "*.so" | sort
+
+      - name: Copy hev .so into jniLibs
+        run: |
+          set -x
+          cd /tmp/hev-socks5-tunnel
+          ls libs/*/
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            test -f "libs/$abi/libhev-socks5-tunnel.so" \
+              || { echo "MISSING libhev-socks5-tunnel.so for $abi" >&2; exit 1; }
+            cp "libs/$abi/libhev-socks5-tunnel.so" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/$abi/"
+          done
 
       - name: Assemble APKs
         working-directory: android
