@@ -69,14 +69,14 @@ class MainActivity : AppCompatActivity() {
         toggleButton.setOnClickListener { onToggleClick() }
 
         // Persist strategy selection.
-        strategySpinner.onItemSelectedListener = object : Spinner.OnItemSelectedListener {
-            override fun onItemSelected(parent: Spinner?, view: android.view.View?, position: Int, id: Long) {
+        strategySpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 val selected = Strategy.values()[position]
                 strategy = selected
                 prefs.edit().putInt("strategy", selected.id).apply()
                 updateStrategyDescription()
             }
-            override fun onNothingSelected(parent: Spinner?) {}
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
         }
     }
 
