@@ -1,7 +1,5 @@
 package ru.flowseal.zapret_mobile
 
-private const val PREF_STRATEGY = "strategy"
-
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,6 +14,8 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+
+private const val PREF_STRATEGY = "strategy"
 
 /**
  * VpnService: establishes the TUN, starts the Rust SOCKS5 engine and the
