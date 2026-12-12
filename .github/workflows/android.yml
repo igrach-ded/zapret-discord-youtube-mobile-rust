@@ -140,6 +140,7 @@ jobs:
         run: |
           set -x
           cd /tmp/hev-socks5-tunnel
+          ln -sf . jni
           NDK="${ANDROID_NDK_HOME}"
           "$NDK/ndk-build" clean
           "$NDK/ndk-build" APP_MODULES=hev-socks5-tunnel -j"$(nproc)"
