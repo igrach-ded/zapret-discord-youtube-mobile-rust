@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+
+[package]
+name = "zapret"
+version = "2.0.0"
+edition = "2021"
+license = "MIT"
+description = "Android port of zapret-discord-youtube: Rust SOCKS5 anti-DPI engine (libzapret_core) + CLI"
+
+[lib]
+name = "zapret_core"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "zapret"
+path = "src/main.rs"
+
+[dependencies]
+jni = { version = "0.22", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

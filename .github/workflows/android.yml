@@ -1,0 +1,140 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ main, 'arena/**' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-test:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: cargo test
+        working-directory: rust
+        run: cargo test --locked
+
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    needs: rust-test
+    env:
+      NDK_VERSION: 27.0.12077973
+      HEV_COMMIT: 74a76b9eca60f34b72f333f8664d353a0c9adf20
+      HEV_CONFIGURE_REPO: heiher/hev-socks5-tunnel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android SDK pieces
+        run: |
+          set -e
+          SDKMANAGER="$(find "${ANDROID_HOME}/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -n1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found under ${ANDROID_HOME}/cmdline-tools" >&2
+            ls -la "$ANDROID_HOME" >&2 || true
+            exit 1
+          fi
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "ndk;${NDK_VERSION}" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: >-
+            aarch64-linux-android,armv7-linux-androideabi,
+            x86_64-unknown-linux-android,i686-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2.91.1
+        with:
+          tool: cargo-ndk
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Build Rust engine for all ABIs
+        working-directory: rust
+        run: |
+          cargo ndk --platform 29 \
+            -t arm64-v8a -t armeabi-v7a -t x86 -t x86_64 \
+            -o ../android/app/src/main/jniLibs \
+            build --release
+
+      - name: Verify jniLibs contents
+        run: |
+          echo "=== jniLibs ==="
+          find android/app/src/main/jniLibs -type f -name "*.so" | sort
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            test -f "android/app/src/main/jniLibs/$abi/libzapret_core.so" \
+              || { echo "MISSING libzapret_core.so for $abi" >&2; exit 1; }
+          done
+
+      - name: Build hev-socks5-tunnel
+        run: |
+          set -e
+          rm -rf /tmp/hev-socks5-tunnel
+          git clone --depth 1 https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
+          cd /tmp/hev-socks5-tunnel
+          git checkout "$HEV_COMMIT"
+          git submodule update --init --depth 1 --recursive
+          NDK="${ANDROID_NDK_HOME}"
+          "$NDK/ndk-build" -j"$(nproc)"
+          echo "=== hev outputs ==="
+          find libs -type f -name "*.so" | sort
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            test -f "libs/$abi/libhev-socks5-tunnel.so" \
+              || { echo "MISSING libhev-socks5-tunnel.so for $abi" >&2; exit 1; }
+            cp "libs/$abi/libhev-socks5-tunnel.so" "$OLDPWD/android/app/src/main/jniLibs/$abi/"
+          done
+
+      - name: Assemble APKs
+        working-directory: android
+        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
+
+      - name: Show APKs
+        run: |
+          find android/app/build/outputs/apk -name "*.apk" -print0 \
+            | xargs -0 ls -lh
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zapret-discord-youtube-mobile-${{ github.sha }}
+          path: |
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
+          if-no-files-found: error
