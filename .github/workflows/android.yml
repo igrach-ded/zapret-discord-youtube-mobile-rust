@@ -159,7 +159,17 @@ jobs:
 
       - name: Assemble APKs
         working-directory: android
-        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
+        run: |
+          set -o pipefail
+          for i in 1 2 3; do
+            if gradle --no-daemon --stacktrace assembleDebug assembleRelease; then
+              exit 0
+            fi
+            echo "gradle attempt $i failed; cooling down 30s before retry"
+            sleep 30
+          done
+          echo "gradle failed after retries"
+          exit 1
 
       - name: Show APKs
         run: |
