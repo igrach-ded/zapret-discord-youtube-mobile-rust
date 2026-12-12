@@ -30,7 +30,17 @@ jobs:
         working-directory: rust
         # Cargo.lock is not committed (no cargo in the offline sandbox);
         # let cargo resolve and generate it during CI.
-        run: cargo test
+        run: |
+          set -o pipefail
+          cargo test 2>&1 | tee test-output.log
+
+      - name: Upload rust test log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-test-log
+          path: rust/test-output.log
+          if-no-files-found: ignore
 
   build-apk:
     name: Build Android APK
