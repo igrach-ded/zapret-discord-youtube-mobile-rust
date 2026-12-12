@@ -161,6 +161,8 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
+          mkdir -p ~/.gradle/init.d
+          cp "$GITHUB_WORKSPACE/.github/gradle/central-mirror.init.gradle" ~/.gradle/init.d/
           for i in 1 2 3; do
             if gradle --no-daemon --stacktrace assembleDebug assembleRelease; then
               exit 0
