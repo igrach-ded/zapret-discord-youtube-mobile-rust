@@ -255,7 +255,6 @@ mod tests {
     fn split_single_piece_for_tiny_body() {
         let tiny = sample_hello("a.b");
         // craft a record with a tiny body
-        let mut tiny = tiny;
         let body = &tiny[5..];
         let mut tiny2 = Vec::new();
         tiny2.push(0x16u8);

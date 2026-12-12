@@ -42,6 +42,10 @@ jobs:
           path: rust/test-output.log
           if-no-files-found: ignore
 
+      - name: Show rust test log on failure
+        if: failure()
+        run: cat rust/test-output.log
+
   build-apk:
     name: Build Android APK
     runs-on: ubuntu-latest
@@ -118,10 +122,10 @@ jobs:
         run: |
           set -e
           rm -rf /tmp/hev-socks5-tunnel
-          git clone --depth 1 https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
+          git clone https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
           cd /tmp/hev-socks5-tunnel
           git checkout "$HEV_COMMIT"
-          git submodule update --init --depth 1 --recursive
+          git submodule update --init --recursive
           NDK="${ANDROID_NDK_HOME}"
           "$NDK/ndk-build" -j"$(nproc)"
           echo "=== hev outputs ==="

@@ -232,7 +232,7 @@ fn write_split_hello(origin: &mut TcpStream, hello: &[u8], strategy: Strategy) {
 // Relay
 // ---------------------------------------------------------------------------
 
-fn relay(stream: &mut TcpStream, origin: TcpStream, counters: &Arc<Counters>, stop: &Arc<AtomicBool>) {
+fn relay(stream: &mut TcpStream, mut origin: TcpStream, counters: &Arc<Counters>, stop: &Arc<AtomicBool>) {
     // Both sockets are owned by this function; each direction writes the
     // duplicated fd of the other.
     let mut client_write = match stream.try_clone() {
@@ -343,7 +343,7 @@ fn connect_target(target: &Target) -> std::io::Result<TcpStream> {
         Target::Domain(domain, port) => {
             let host = domain.clone();
             let mut last_err = None;
-            for addr in (host.as_str(), port).to_socket_addrs().unwrap_or_default() {
+            for addr in (host.as_str(), *port).to_socket_addrs().unwrap_or_default() {
                 match TcpStream::connect_timeout(&addr, Duration::from_secs(10)) {
                     Ok(s) => return Ok(s),
                     Err(e) => last_err = Some(e),

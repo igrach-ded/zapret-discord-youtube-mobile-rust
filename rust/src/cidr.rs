@@ -1,7 +1,7 @@
 //! CIDR matching for the embedded IPSets (`lists/ipset-*.txt`,
 //! `lists/ipset-exclude.txt`). IPv4 and IPv6.
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::IpAddr;
 
 /// Parsed CIDR (used for "exclude" style filters, which are ranges).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +128,7 @@ pub fn parse_host_list(text: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::{Ipv4Addr, Ipv6Addr};
 
     #[test]
     fn parses_ipv4_cidr() {
