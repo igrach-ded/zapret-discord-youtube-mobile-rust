@@ -51,6 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     needs: rust-test
+    permissions:
+      contents: write
     env:
       NDK_VERSION: 27.0.12077973
       HEV_COMMIT: 74a76b9eca60f34b72f333f8664d353a0c9adf20
@@ -124,21 +126,35 @@ jobs:
 
       - name: Build hev-socks5-tunnel
         run: |
-          set -e
+          set -o pipefail
           rm -rf /tmp/hev-socks5-tunnel
-          git clone https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
-          cd /tmp/hev-socks5-tunnel
-          git checkout "$HEV_COMMIT"
-          git submodule update --init --recursive
-          NDK="${ANDROID_NDK_HOME}"
-          "$NDK/ndk-build" -j"$(nproc)"
-          echo "=== hev outputs ==="
-          find libs -type f -name "*.so" | sort
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            test -f "libs/$abi/libhev-socks5-tunnel.so" \
-              || { echo "MISSING libhev-socks5-tunnel.so for $abi" >&2; exit 1; }
-            cp "libs/$abi/libhev-socks5-tunnel.so" "$OLDPWD/android/app/src/main/jniLibs/$abi/"
-          done
+          cd /tmp
+          {
+            set -x
+            git clone https://github.com/${HEV_CONFIGURE_REPO}.git /tmp/hev-socks5-tunnel
+            cd /tmp/hev-socks5-tunnel
+            git checkout "$HEV_COMMIT"
+            git submodule update --init --recursive
+            NDK="${ANDROID_NDK_HOME}"
+            "$NDK/ndk-build" clean
+            "$NDK/ndk-build" APP_MODULES=hev-socks5-tunnel -j"$(nproc)"
+            echo "=== hev outputs ==="
+            find libs -type f -name "*.so" | sort
+            for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+              test -f "libs/$abi/libhev-socks5-tunnel.so" \
+                || { echo "MISSING libhev-socks5-tunnel.so for $abi" >&2; exit 1; }
+              cp "libs/$abi/libhev-socks5-tunnel.so" "$OLDPWD/android/app/src/main/jniLibs/$abi/"
+            done
+          } 2>&1 | tee "$RUNNER_WORKSPACE/hev-build-ci.log"
+
+      - name: Push hev build log on failure
+        if: failure()
+        run: |
+          git config user.name "Arena"
+          git config user.email "arena@local"
+          git add hev-build-ci.log || true
+          git -c user.email=arena@local -c user.name="Arena" commit -m "ci: hev build log (temporary)" || echo "nothing to commit"
+          git push origin HEAD:${{ github.head_ref || 'arena/0c0db481-zapret-discord-youtube-mobile' }} || echo "push failed"
 
       - name: Assemble APKs
         working-directory: android
