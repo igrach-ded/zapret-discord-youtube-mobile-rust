@@ -170,12 +170,12 @@ fn handle_connect(
 /// Read the first TLS handshake record from the SOCKS5 client.
 /// Returns the bytes read (usually exactly one record) with a 60 ms budget.
 fn read_hello(stream: &mut TcpStream) -> Option<Vec<u8>> {
-    stream.set_read_timeout(Some(Duration::from_millis(10))).ok()?;
+    stream.set_read_timeout(Some(Duration::from_millis(50))).ok()?;
     let mut buf = Vec::new();
     let mut tmp = [0u8; 16384];
     let start = Instant::now();
     loop {
-        if Instant::now() - start >= Duration::from_millis(60) {
+        if Instant::now() - start >= Duration::from_millis(500) {
             break;
         }
         match stream.read(&mut tmp) {

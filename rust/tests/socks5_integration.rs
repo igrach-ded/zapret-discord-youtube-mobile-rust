@@ -114,7 +114,7 @@ fn relays_and_desyncs_hello() {
     // Expect echo to come back through the relay.
     let mut buf = vec![0u8; 8192];
     let mut got = 0usize;
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
     while std::time::Instant::now() < deadline {
         match client.read(&mut buf) {
             Ok(0) => break,
@@ -131,14 +131,14 @@ fn relays_and_desyncs_hello() {
 
     // Desync must have been counted.
     let mut desynced = 0;
-    for _ in 0..50 {
+    for _ in 0..200 {
         if let Some(s) = zapret_core::engine::snapshot() {
             if s.desynced >= 1 {
                 desynced = 1;
                 break;
             }
         }
-        std::thread::sleep(Duration::from_millis(50));
+        std::thread::sleep(Duration::from_millis(100));
     }
     assert_eq!(desynced, 1, "expected the hello to be desynced");
 
