@@ -132,7 +132,6 @@
         android:textColor="#FFFFFF"
         android:textSize="18sp"
         android:text="@string/button_start"
-        android:cornerRadius="16dp"
         app:cornerRadius="16dp" />
 
     <TextView
