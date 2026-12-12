@@ -28,7 +28,9 @@ jobs:
 
       - name: cargo test
         working-directory: rust
-        run: cargo test --locked
+        # Cargo.lock is not committed (no cargo in the offline sandbox);
+        # let cargo resolve and generate it during CI.
+        run: cargo test
 
   build-apk:
     name: Build Android APK
