@@ -228,7 +228,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun currentStats(): String = try {
-        if (Engine.isReady && Engine.running()) Engine.stats() else "—"
+        // The native stats call can return null on JVM-side errors; keep
+        // the last good value rather than showing "—".
+        if (Engine.isReady && Engine.running()) Engine.stats() ?: lastStats else "—"
     } catch (t: Throwable) {
         lastStats
     }.also { lastStats = it }

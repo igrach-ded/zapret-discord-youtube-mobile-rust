@@ -47,7 +47,11 @@ object Engine {
     @JvmStatic
     external fun running(): Boolean
 
-    /** One human-readable stats line (Russian). */
+    /**
+     * One human-readable stats line (Russian). Nullable when the JNI
+     * call itself fails (e.g. the JVM side of the call errors out) —
+     * Kotlin must null-check instead of assuming a non-null String.
+     */
     @JvmStatic
-    external fun stats(): String
+    external fun stats(): String?
 }
