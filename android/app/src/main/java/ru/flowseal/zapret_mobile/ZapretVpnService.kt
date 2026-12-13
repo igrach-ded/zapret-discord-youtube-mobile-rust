@@ -165,6 +165,7 @@ class ZapretVpnService : VpnService() {
             }
             Log.i(TAG, "engine started")
 
+            Log.i(TAG, "establishing TUN")
             tun = buildTun()
             if (gen != generation) {
                 closeTun(tun)
@@ -178,6 +179,7 @@ class ZapretVpnService : VpnService() {
             tunInterface = tun
             Log.i(TAG, "TUN established")
 
+            Log.i(TAG, "spawning hev thread")
             if (!HevTunnel.start(cacheDir, tun.fd)) {
                 failStart(getString(R.string.error_hev, "TProxyStartService returned false"))
                 return

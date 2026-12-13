@@ -10,6 +10,7 @@ import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import android.widget.Button
 
@@ -143,7 +144,15 @@ class MainActivity : AppCompatActivity() {
             showError(getString(R.string.error_load, Engine.loadError.orEmpty()))
             return
         }
-        val prepare = VpnService.prepare(this)
+        // prepare() can raise system exceptions; guard it so a system error
+        // shows an error instead of crashing the app.
+        val prepare = try {
+            VpnService.prepare(this)
+        } catch (t: Throwable) {
+            Log.e(TAG, "VpnService.prepare failed", t)
+            showError(getString(R.string.error_foreground, t.message.orEmpty()))
+            return
+        }
         if (prepare != null) {
             startActivityForResult(prepare, REQ_VPN)
             return
@@ -156,7 +165,21 @@ class MainActivity : AppCompatActivity() {
         uiState = UiState.STARTING
         updateUi()
         cancelPolling()
-        ZapretVpnService.start(this)
+        // Starting the service can fail — e.g. the system refuses the
+        // foreground-service start from this state (ForegroundServiceStartNotAllowedException,
+        // IllegalArgumentException on Android 12+). Show the error instead of
+        // letting the exception escape and crash the app.
+        try {
+            ZapretVpnService.start(this)
+        } catch (t: Throwable) {
+            Log.e(TAG, "foreground service start failed", t)
+            uiState = UiState.ERROR
+            errorMessage = getString(R.string.error_foreground, t.message.orEmpty())
+            updateUi()
+            cancelPolling()
+            Toast.makeText(this, errorMessage, Toast.LENGTH_SHORT).show()
+            return
+        }
         scheduleStatePoll()
     }
 
@@ -164,7 +187,11 @@ class MainActivity : AppCompatActivity() {
         errorMessage = null
         uiState = UiState.OFF
         updateUi()
-        ZapretVpnService.stop(this)
+        try {
+            ZapretVpnService.stop(this)
+        } catch (t: Throwable) {
+            Log.e(TAG, "foreground service stop failed", t)
+        }
         cancelPolling()
         statsText.text = getString(R.string.notify_stopped)
     }
@@ -284,6 +311,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "MainActivity"
         private const val REQ_VPN = 1001
         private const val POLL_TIMEOUT = 10 // ~5 s of failed polls
     }
