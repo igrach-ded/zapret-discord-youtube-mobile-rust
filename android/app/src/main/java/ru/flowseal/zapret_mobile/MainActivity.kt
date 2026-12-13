@@ -80,15 +80,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Re-sync with whatever the service is doing right now.
-        if (Engine.isReady && Engine.running()) {
-            if (uiState != UiState.ON) {
-                uiState = UiState.ON
-                updateUi()
-            }
-            statsText.text = currentStats()
-            scheduleStatsPoll()
+        // JNI calls only when the UI shows ON — starting the engine is done
+        // via the service, and a native running() call before it is started
+        // is not guaranteed to be safe.
+        if (uiState != UiState.ON) return
+        // Re-sync with whatever the service is doing right now. If it was
+        // killed or never started, reset to OFF instead of showing a stale ON.
+        val running = Engine.isReady && Engine.running()
+        if (!running) {
+            uiState = UiState.OFF
+            updateUi()
+            cancelPolling()
+            return
         }
+        statsText.text = currentStats()
+        scheduleStatsPoll()
     }
 
     override fun onPause() {
