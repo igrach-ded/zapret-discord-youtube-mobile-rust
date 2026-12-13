@@ -3,9 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg_base"
-    android:fillViewport="true"
-    android:fadingEdge="none"
-    android:scrollIndicators="none">
+    android:fillViewport="true">
 
     <LinearLayout
         android:orientation="vertical"
@@ -108,7 +106,6 @@
 
                 <Spinner
                     android:id="@+id/strategySpinner"
-                    style="@style/DarkSpinner"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
