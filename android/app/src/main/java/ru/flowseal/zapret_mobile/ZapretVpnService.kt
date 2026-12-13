@@ -14,7 +14,6 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import java.util.concurrent.Executors
 
 private const val PREF_STRATEGY = "strategy"
 
@@ -26,16 +25,10 @@ private const val PREF_STRATEGY = "strategy"
  * so its own outbound SOCKS5 connections go directly to the engine and never
  * loop back into the tunnel.
  *
- * Order of operations (performed on a dedicated worker thread, not the UI
- * thread):
+ * Order of operations:
  *   1. Rust engine (127.0.0.1:1080)
  *   2. TUN via VpnService.Builder.establish()
  *   3. hev TProxyStartService(config, fd)
- *   4. health-check the hev thread (a config/init error kills the thread
- *      within milliseconds and would otherwise leave a dead tunnel running)
- *
- * If any step fails the service tears itself down and shows an error
- * notification instead of leaving a half-started tunnel behind.
  */
 class ZapretVpnService : VpnService() {
 
@@ -48,10 +41,6 @@ class ZapretVpnService : VpnService() {
         private const val TUN_IPV4 = "198.18.0.1"
         private const val TUN_MTU = 1500
         private const val PROXY_PORT = 1080
-
-        /** Upper bound for the hev health check. */
-        private const val HEALTH_CHECK_WINDOW_MS = 3000L
-        private const val HEALTH_CHECK_INTERVAL_MS = 150L
 
         @Volatile
         var running: Boolean = false
@@ -70,21 +59,6 @@ class ZapretVpnService : VpnService() {
 
     private var tunInterface: ParcelFileDescriptor? = null
     private val prefs by lazy { getSharedPreferences("zapret_prefs", Context.MODE_PRIVATE) }
-    private val mainHandler = Handler(Looper.getMainLooper())
-
-    // Single-threaded worker for the heavy start/stop work. Serialization
-    // keeps start and stop from racing each other; the daemon flag lets the
-    // process exit cleanly when the app is killed.
-    private val executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "zapret-vpn-worker").apply { isDaemon = true }
-    }
-
-    // Bumped on start/stop requests so an in-flight start can abort itself.
-    private var generation = 0
-
-    // ------------------------------------------------------------------
-    // Lifecycle
-    // ------------------------------------------------------------------
 
     override fun onCreate() {
         super.onCreate()
@@ -94,35 +68,22 @@ class ZapretVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                // Must be called within ~5 s of receiving the start request.
                 startForegroundCompat(getString(R.string.notify_starting))
-                val gen = generation + 1
-                generation = gen
-                executor.execute { startTunnel(gen) }
+                startTunnel()
             }
-            ACTION_STOP -> {
-                generation++
-                executor.execute { stopEverything() }
-            }
+            ACTION_STOP -> stopEverything()
         }
         return START_NOT_STICKY
     }
 
     override fun onRevoke() {
         Log.i(TAG, "VPN permission revoked")
-        generation++
-        executor.execute { stopEverything() }
+        stopEverything()
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        Log.i(TAG, "service destroyed")
-        generation++
-        try {
-            stopEverything()
-        } finally {
-            executor.shutdown()
-        }
+        stopEverything()
         super.onDestroy()
     }
 
@@ -130,78 +91,34 @@ class ZapretVpnService : VpnService() {
     // Start
     // ------------------------------------------------------------------
 
-    private fun startTunnel(gen: Int) {
-        if (running) {
-            // Duplicate start intent — nothing to do.
-            Log.w(TAG, "start requested while already running")
-            return
-        }
-        if (!Engine.isReady) {
-            failStart(getString(R.string.error_load, Engine.loadError.orEmpty()), gen)
-            return
-        }
-
-        var tun: ParcelFileDescriptor? = null
+    private fun startTunnel() {
         try {
             val strategy = prefs.getInt(PREF_STRATEGY, 0)
             Log.i(TAG, "starting engine (strategy=$strategy)")
             if (Engine.start(PROXY_PORT, strategy) != 0) {
-                failStart(getString(R.string.error_engine_start), gen)
+                failStart(getString(R.string.error_engine_start))
                 return
             }
-            Log.i(TAG, "engine started")
 
-            tun = buildTun()
-            if (gen != generation) {
-                closeTun(tun)
-                try { Engine.stop() } catch (t: Throwable) { Log.w(TAG, "engine stop failed", t) }
-                return
-            }
+            val tun = buildTun()
             if (tun == null) {
-                failStart(getString(R.string.error_tun, "establish() returned null"), gen)
+                failStart(getString(R.string.error_tun, "establish() returned null"))
                 return
             }
             tunInterface = tun
             Log.i(TAG, "TUN established")
 
             if (!HevTunnel.start(cacheDir, tun.fd)) {
-                failStart(getString(R.string.error_hev, "TProxyStartService returned false"), gen)
+                failStart(getString(R.string.error_tun, "hev failed to start"))
                 return
             }
-            Log.i(TAG, "hev thread spawned")
-
-            // The hev thread may die immediately (bad config, missing tun).
-            // Verify it is actually alive rather than declaring success.
-            val deadline = System.currentTimeMillis() + HEALTH_CHECK_WINDOW_MS
-            while (System.currentTimeMillis() < deadline) {
-                if (gen != generation) {
-                    stopEverything()
-                    return
-                }
-                if (HevTunnel.isRunning()) break
-                try {
-                    Thread.sleep(HEALTH_CHECK_INTERVAL_MS)
-                } catch (e: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    stopEverything()
-                    return
-                }
-            }
-            if (gen != generation) {
-                stopEverything()
-                return
-            }
-            if (!HevTunnel.isRunning()) {
-                failStart(getString(R.string.error_hev, "hev thread is not running"), gen)
-                return
-            }
+            Log.i(TAG, "hev started")
 
             running = true
             updateNotification(getString(R.string.notify_running))
-            Log.i(TAG, "bypass running")
         } catch (t: Throwable) {
             Log.e(TAG, "failed to start", t)
-            failStart(getString(R.string.error_unknown), gen)
+            failStart(getString(R.string.error_unknown))
         }
     }
 
@@ -220,8 +137,8 @@ class ZapretVpnService : VpnService() {
         return builder.establish()
     }
 
-    private fun failStart(message: String, gen: Int) {
-        Log.e(TAG, "start failed (gen=$gen): $message")
+    private fun failStart(message: String) {
+        Log.e(TAG, "start failed: $message")
         stopEverything()
         notifyError(message)
     }
@@ -231,34 +148,22 @@ class ZapretVpnService : VpnService() {
     // ------------------------------------------------------------------
 
     private fun stopEverything() {
-        synchronized(teardownLock) {
+        if (running) {
             running = false
-            try {
-                HevTunnel.stop()
-            } catch (t: Throwable) {
-                Log.w(TAG, "hev stop failed", t)
-            }
-            closeTun()
-            try {
-                Engine.stop()
-            } catch (t: Throwable) {
-                Log.w(TAG, "engine stop failed", t)
-            }
-            stopForegroundAndSelf()
         }
+        HevTunnel.stop()
+        closeTun()
+        Engine.stop()
+        stopForegroundAndSelf()
     }
 
-    private val teardownLock = Any()
-
-    private fun closeTun(tun: ParcelFileDescriptor? = tunInterface) {
+    private fun closeTun() {
         try {
-            tun?.close()
+            tunInterface?.close()
         } catch (e: Exception) {
             Log.w(TAG, "failed to close tun fd", e)
         }
-        if (tun === tunInterface) {
-            tunInterface = null
-        }
+        tunInterface = null
     }
 
     private fun stopForegroundAndSelf() {
@@ -267,11 +172,7 @@ class ZapretVpnService : VpnService() {
         } catch (e: Exception) {
             Log.w(TAG, "failed to stop foreground", e)
         }
-        try {
-            stopSelf()
-        } catch (e: Exception) {
-            Log.w(TAG, "failed to stop service", e)
-        }
+        stopSelf()
     }
 
     // ------------------------------------------------------------------
@@ -333,24 +234,25 @@ class ZapretVpnService : VpnService() {
     }
 
     private fun notifyError(message: String) {
-        // Best-effort: report the failure to the user.
-        mainHandler.post {
-            try {
-                val notification = Notification.Builder(this, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_vpn_notification)
-                    .setContentTitle(getString(R.string.error_title))
-                    .setContentText(message)
-                    .setOngoing(false)
-                    .setOnlyAlertOnce(true)
-                    .build()
-                val manager = getSystemService(NotificationManager::class.java) ?: return@post
-                manager.notify(NOTIF_ID + 1, notification)
-                mainHandler.postDelayed({
-                    getSystemService(NotificationManager::class.java)?.cancel(NOTIF_ID + 1)
-                }, 5000)
-            } catch (t: Throwable) {
-                Log.e(TAG, "could not show error notification", t)
-            }
+        // Best-effort: try to show something useful to the user.
+        try {
+            val notification = Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_vpn_notification)
+                .setContentTitle(getString(R.string.error_title))
+                .setContentText(message)
+                .setOngoing(false)
+                .setOnlyAlertOnce(true)
+                .build()
+            val manager = getSystemService(NotificationManager::class.java) ?: return
+            manager.notify(NOTIF_ID + 1, notification)
+        } catch (t: Throwable) {
+            Log.e(TAG, "could not show error notification", t)
         }
+        // Clear the error notification after a few seconds.
+        Handler(Looper.getMainLooper()).postDelayed({
+            getSystemService(NotificationManager::class.java)
+                ?.cancel(NOTIF_ID + 1)
+        }, 5000)
     }
+
 }

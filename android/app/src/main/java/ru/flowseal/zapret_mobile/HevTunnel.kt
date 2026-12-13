@@ -7,11 +7,6 @@ import hev.htproxy.TProxyService
  *
  * hev consumes the VpnService TUN file descriptor and forwards all IP
  * traffic to the local Rust SOCKS5 engine (127.0.0.1:1080).
- *
- * The SOCKS5 block keeps `udp: udp` with an IP-literal address. Do not
- * change this: in UDP relay mode hev sends UDP datagrams directly to the
- * SOCKS5 server, and the engine only serves SOCKS5 over TCP. IP literals
- * only — do not replace 127.0.0.1 with a hostname or udp mode with "tcp".
  */
 object HevTunnel {
 
@@ -21,7 +16,6 @@ object HevTunnel {
     private const val PROXY_PORT = 1080
     private const val TAG = "HevTunnel"
 
-    /** Start the hev thread. Returns true only when the thread was spawned. */
     fun start(configDir: java.io.File, tunFd: Int): Boolean {
         val conf = java.io.File(configDir, CONFIG_NAME)
         try {
@@ -63,9 +57,9 @@ object HevTunnel {
         appendLine("socks5:")
         appendLine("  address: $PROXY_HOST")
         appendLine("  port: $PROXY_PORT")
-        // UDP IP-literal constraint: keep this and the address as-is.
         appendLine("  udp: udp")
         appendLine("misc:")
+        appendLine("  task-stack-size: 81920")
         appendLine("  log-level: warn")
     }
 }
