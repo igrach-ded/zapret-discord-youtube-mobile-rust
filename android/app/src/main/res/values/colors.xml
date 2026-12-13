@@ -1,12 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#0F766E</color>
-    <color name="primary_dark">#115E59</color>
-    <color name="accent">#2DD4BF</color>
-    <color name="status_on">#22C55E</color>
-    <color name="status_off">#EF4444</color>
-    <color name="background">#F8FAFC</color>
-    <color name="card">#FFFFFF</color>
-    <color name="text_primary">#1E293B</color>
-    <color name="text_secondary">#64748B</color>
+    <!-- amnezia-client design tokens (adapted to the Zapret identity) -->
+    <color name="bg_base">#101012</color>
+    <color name="bg_surface">#18181B</color>
+    <color name="bg_surface_alt">#1F1F23</color>
+    <color name="bg_sheet">#313136</color>
+    <color name="bg_panel">#3F3F46</color>
+    <color name="bg_panel_alt">#52525B</color>
+    <color name="bg_card">#1C1C20</color>
+
+    <color name="border_faint">#2A2A30</color>
+    <color name="border_soft">#3F3F46</color>
+    <color name="border_medium">#52525B</color>
+    <color name="border_emphasis">#E4E4E7</color>
+
+    <color name="text_primary">#FAFAFA</color>
+    <color name="text_secondary">#E4E4E7</color>
+    <color name="text_tertiary">#A1A1AA</color>
+    <color name="text_quaternary">#86868F</color>
+
+    <color name="accent_light">#FDBA74</color>
+    <color name="accent">#F59E0B</color>
+    <color name="accent_dark">#D97706</color>
+    <color name="accent_deep">#78350F</color>
+
+    <color name="status_success">#4ADE80</color>
+    <color name="status_warning">#EAB308</color>
+    <color name="status_destructive">#F87171</color>
+
+    <!-- legacy aliases used elsewhere -->
+    <color name="primary">#F59E0B</color>
+    <color name="primary_dark">#D97706</color>
+    <color name="status_on">#4ADE80</color>
+    <color name="status_off">#F87171</color>
+    <color name="background">#101012</color>
+    <color name="card">#1C1C20</color>
+    <color name="text_secondary_dark">#A1A1AA</color>
 </resources>
