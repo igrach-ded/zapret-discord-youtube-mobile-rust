@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ZapretMobile" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.ZapretMobile" parent="Theme.MaterialComponents.Dark.NoActionBar">
         <item name="colorPrimary">@color/accent</item>
         <item name="colorPrimaryVariant">@color/accent_dark</item>
         <item name="colorOnPrimary">#101012</item>
