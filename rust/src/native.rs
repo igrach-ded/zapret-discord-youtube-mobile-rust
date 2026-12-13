@@ -25,7 +25,7 @@ use jni::EnvUnowned;
 /// Run `f` and return its value, or `fallback` if the closure panics.
 /// Rust panics unwinding across the FFI boundary abort the process, so
 /// we convert them into a normal return value instead.
-fn panic_safe<T>(fallback: T, f: impl FnOnce() -> T) -> T {
+fn panic_safe<T>(fallback: T, f: impl FnOnce() -> T + std::panic::UnwindSafe) -> T {
     std::panic::catch_unwind(f).unwrap_or(fallback)
 }
 
