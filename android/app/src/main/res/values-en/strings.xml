@@ -38,5 +38,6 @@
         <item>2</item>
     </string-array>
 <string name="error_load">Engine library failed to load: %1$s</string>
+    <string name="error_foreground">Could not start the foreground service: %1$s</string>
     <string name="error_hev">Could not start the hev tunnel: %1$s</string>
 </resources>

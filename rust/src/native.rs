@@ -7,10 +7,27 @@
 //!   `EnvUnowned` as the first argument (the unowned JVM env of the call),
 //!   `JClass` for the static class argument, and `JString`/`JObject` for
 //!   reference returns.
+//!
+//! Robustness notes:
+//! - None of these functions is allowed to unwind across the FFI boundary:
+//!   a panic there is a native crash (SIGABRT) with nothing in logcat.
+//!   Every body below is therefore wrapped in `std::panic::catch_unwind`,
+//!   which reports the panic but returns a safe fallback to the caller
+//!   instead of killing the process.
+//! - `stats()` additionally uses `with_env`, mirroring the jni 0.22
+//!   documented pattern, because it is the one entry point that makes
+//!   actual JNI calls.
 
 use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JString};
 use jni::EnvUnowned;
+
+/// Run `f` and return its value, or `fallback` if the closure panics.
+/// Rust panics unwinding across the FFI boundary abort the process, so
+/// we convert them into a normal return value instead.
+fn panic_safe<T>(fallback: T, f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(f).unwrap_or(fallback)
+}
 
 #[no_mangle]
 pub unsafe extern "system" fn Java_ru_flowseal_zapret_mobile_Engine_start<'caller>(
@@ -19,7 +36,7 @@ pub unsafe extern "system" fn Java_ru_flowseal_zapret_mobile_Engine_start<'calle
     port: i32,
     strategy: i32,
 ) -> i32 {
-    crate::engine::start(port as u16, strategy as usize)
+    panic_safe(-1, move || crate::engine::start(port as u16, strategy as usize))
 }
 
 #[no_mangle]
@@ -27,7 +44,7 @@ pub unsafe extern "system" fn Java_ru_flowseal_zapret_mobile_Engine_stop<'caller
     _env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
 ) -> i32 {
-    crate::engine::stop()
+    panic_safe(-1, move || crate::engine::stop())
 }
 
 #[no_mangle]
@@ -35,7 +52,7 @@ pub unsafe extern "system" fn Java_ru_flowseal_zapret_mobile_Engine_running<'cal
     _env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
 ) -> bool {
-    crate::engine::running()
+    panic_safe(false, move || crate::engine::running())
 }
 
 #[no_mangle]
@@ -43,7 +60,7 @@ pub unsafe extern "system" fn Java_ru_flowseal_zapret_mobile_Engine_stats<'calle
     mut unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
 ) -> JString<'caller> {
-    let s = crate::engine::stats();
+    let s = panic_safe("Остановлено".to_string(), move || crate::engine::stats());
     unowned_env
         .with_env(|env| -> jni::errors::Result<_> {
             env.new_string(&s)

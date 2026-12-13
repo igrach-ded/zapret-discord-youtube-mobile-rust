@@ -95,7 +95,21 @@ class ZapretVpnService : VpnService() {
         when (intent?.action) {
             ACTION_START -> {
                 // Must be called within ~5 s of receiving the start request.
-                startForegroundCompat(getString(R.string.notify_starting))
+                // If the system refuses the foreground promotion (e.g. a
+                // SecurityException from startForeground on Android 14+),
+                // tear down and report instead of letting the exception
+                // escape and kill the app.
+                try {
+                    startForegroundCompat(getString(R.string.notify_starting))
+                } catch (t: Throwable) {
+                    Log.e(TAG, "foreground promotion failed", t)
+                    generation++
+                    executor.execute {
+                        stopEverything()
+                        notifyError(getString(R.string.error_foreground, t.message.orEmpty()))
+                    }
+                    return START_NOT_STICKY
+                }
                 val gen = generation + 1
                 generation = gen
                 executor.execute { startTunnel(gen) }

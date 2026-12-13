@@ -38,5 +38,6 @@
         <item>2</item>
     </string-array>
 <string name="error_load">Библиотека движка не загрузилась: %1$s</string>
+    <string name="error_foreground">Не удалось запустить foreground-сервис: %1$s</string>
     <string name="error_hev">Не удалось запустить hev-туннель: %1$s</string>
 </resources>
