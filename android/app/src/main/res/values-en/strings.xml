@@ -2,11 +2,15 @@
 <resources>
     <string name="app_name">Zapret</string>
     <string name="tagline">Discord &amp; YouTube DPI bypass</string>
+
     <string name="status_off_title">Bypass is off</string>
     <string name="status_on_title">Bypass connected</string>
     <string name="status_starting_title">Connecting…</string>
+    <string name="status_stopping_title">Disconnecting…</string>
+
     <string name="button_start">Start bypass</string>
     <string name="button_stop">Stop bypass</string>
+
     <string name="strategy_label">Strategy</string>
     <string name="strategy_general">General</string>
     <string name="strategy_alt">ALT</string>
@@ -14,27 +18,37 @@
     <string name="strategy_general_desc">Split ClientHello into 2 TLS records (recommended)</string>
     <string name="strategy_alt_desc">3 records, larger delay</string>
     <string name="strategy_fake_desc">4 records, aggressive splitting</string>
+
     <string name="stats_title">Statistics</string>
+
     <string name="hint_vpn">Android will ask for VPN permission when you start</string>
     <string name="hint_test">Check YouTube and Discord after enabling</string>
+    <string name="hint_footer">No root access. Local SOCKS5 engine + hev tunnel only.</string>
+
     <string name="error_title">Error</string>
     <string name="error_engine_start">Could not start the engine (port 1080 busy?)</string>
     <string name="error_tun">Could not establish VPN: %1$s</string>
+    <string name="error_hev">Could not start the hev tunnel: %1$s</string>
     <string name="error_unknown">Unknown error</string>
+    <string name="error_load">Engine library failed to load: %1$s</string>
+
     <string name="notify_running">Bypass active</string>
     <string name="notify_starting">Connecting…</string>
     <string name="notify_stopped">Bypass stopped</string>
     <string name="notify_error">Error: %1$s</string>
-    <string name="not_allowed_hint">Needs VPN service</string>
+
+    <string name="not_allowed_hint">Needs VPN service access</string>
+    <string name="not_allowed_toast">VPN is not enabled</string>
+
+    <string name="status_text_off">Off</string>
+    <string name="status_text_starting">Connecting…</string>
+    <string name="status_text_on">Connected</string>
+    <string name="status_text_stopping">Disconnecting…</string>
+    <string name="status_text_error">Error</string>
 
     <string-array name="strategies">
         <item>@string/strategy_general</item>
         <item>@string/strategy_alt</item>
         <item>@string/strategy_fake</item>
-    </string-array>
-    <string-array name="strategy_ids">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
     </string-array>
 </resources>

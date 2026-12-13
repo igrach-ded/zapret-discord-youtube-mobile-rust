@@ -1,16 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.ZapretMobile" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
+    <style name="Theme.ZapretMobile" parent="Theme.MaterialComponents.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorPrimaryVariant">@color/accent_dark</item>
+        <item name="colorOnPrimary">#101012</item>
+        <item name="colorSecondary">@color/accent_light</item>
+        <item name="colorOnSecondary">#101012</item>
         <item name="colorAccent">@color/accent</item>
-        <item name="android:statusBarColor">@color/primary_dark</item>
-        <item name="android:navigationBarColor">@color/background</item>
-        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorBackground">@color/bg_base</item>
+        <item name="android:statusBarColor">@color/bg_base</item>
+        <item name="android:navigationBarColor">@color/bg_base</item>
+        <item name="android:windowBackground">@color/bg_base</item>
         <item name="android:textColor">@color/text_primary</item>
-        <item name="android:textColorHint">@color/text_secondary</item>
-        <item name="colorControlActivated">@color/primary</item>
-        <item name="colorControlNormal">@color/text_secondary</item>
-        <item name="colorControlHighlight">@color/primary</item>
+        <item name="android:textColorHint">@color/text_tertiary</item>
+        <item name="colorControlActivated">@color/accent</item>
+        <item name="colorControlNormal">@color/text_tertiary</item>
+        <item name="colorControlHighlight">@color/accent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="DarkSpinner" parent="@style/Widget.MaterialComponents.Spinner">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:popupBackground">@drawable/dropdown_background</item>
+        <item name="android:dropDownItemStyle">@style/DarkSpinnerItem</item>
+        <item name="android:background">@null</item>
+    </style>
+
+    <style name="DarkSpinnerItem" parent="@style/Widget.MaterialComponents.Spinner.DropDownItem">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:padding">16dp</item>
     </style>
 </resources>
