@@ -1,20 +1,17 @@
 package ru.flowseal.zapret_mobile
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.widget.ImageView
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Button
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import android.widget.Button
 
 class MainActivity : AppCompatActivity() {
 
@@ -37,6 +34,8 @@ class MainActivity : AppCompatActivity() {
 
     private var uiState = UiState.OFF
     private var strategy = Strategy.GENERAL
+    private var lastStats = "—"
+    private var errorMessage: String? = null
 
     private val prefs by lazy { getSharedPreferences("zapret_prefs", Context.MODE_PRIVATE) }
     private val clock = Handler(Looper.getMainLooper())
@@ -68,7 +67,6 @@ class MainActivity : AppCompatActivity() {
 
         toggleButton.setOnClickListener { onToggleClick() }
 
-        // Persist strategy selection.
         strategySpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
                 val selected = Strategy.values()[position]
@@ -82,8 +80,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Keep stats fresh while the activity is in the foreground.
-        refreshStatsIfOn()
+        // Re-sync with whatever the service is doing right now.
+        if (Engine.isReady && Engine.running()) {
+            if (uiState != UiState.ON) {
+                uiState = UiState.ON
+                updateUi()
+            }
+            statsText.text = currentStats()
+            scheduleStatsPoll()
+        }
     }
 
     override fun onPause() {
@@ -120,12 +125,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun onToggleClick() {
         when (uiState) {
-            UiState.ON, UiState.STARTING -> stopBypass()
+            // Ignore clicks mid-transition to avoid starting/stopping twice.
+            UiState.STARTING -> return
+            UiState.ON -> stopBypass()
             else -> startBypass()
         }
     }
 
     private fun startBypass() {
+        if (!Engine.isReady) {
+            showError(getString(R.string.error_load, Engine.loadError.orEmpty()))
+            return
+        }
         val prepare = VpnService.prepare(this)
         if (prepare != null) {
             startActivityForResult(prepare, REQ_VPN)
@@ -135,13 +146,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun doStart() {
+        errorMessage = null
         uiState = UiState.STARTING
         updateUi()
+        cancelPolling()
         ZapretVpnService.start(this)
         scheduleStatePoll()
     }
 
     private fun stopBypass() {
+        errorMessage = null
         uiState = UiState.OFF
         updateUi()
         ZapretVpnService.stop(this)
@@ -159,18 +173,20 @@ class MainActivity : AppCompatActivity() {
             var ticks = 0
             override fun run() {
                 ticks++
-                if (Engine.running()) {
+                val running = Engine.isReady && Engine.running()
+                if (running) {
                     if (uiState == UiState.STARTING) {
                         uiState = UiState.ON
                         updateUi()
                     }
-                    statsText.text = Engine.stats()
+                    statsText.text = currentStats()
                     statePoll = this
                     clock.postDelayed(this, 1000)
                 } else {
                     if (uiState == UiState.STARTING && ticks >= POLL_TIMEOUT) {
                         uiState = UiState.ERROR
                         updateUi()
+                        statsText.text = "—"
                         cancelPolling()
                         return
                     }
@@ -183,14 +199,39 @@ class MainActivity : AppCompatActivity() {
         clock.postDelayed(poll, 500)
     }
 
+    private fun scheduleStatsPoll() {
+        cancelPolling()
+        val poll = object : Runnable {
+            override fun run() {
+                if (uiState == UiState.ON) {
+                    statsText.text = currentStats()
+                    statePoll = this
+                    clock.postDelayed(this, 1500)
+                } else {
+                    cancelPolling()
+                }
+            }
+        }
+        statePoll = poll
+        clock.postDelayed(poll, 1500)
+    }
+
     private fun cancelPolling() {
         statePoll?.let { clock.removeCallbacks(it) }
         statePoll = null
     }
 
-    private fun refreshStatsIfOn() {
-        if (uiState != UiState.ON) return
-        statsText.text = Engine.stats()
+    private fun currentStats(): String = try {
+        if (Engine.isReady && Engine.running()) Engine.stats() else "—"
+    } catch (t: Throwable) {
+        lastStats
+    }.also { lastStats = it }
+
+    private fun showError(message: String) {
+        errorMessage = message
+        uiState = UiState.ERROR
+        updateUi()
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun updateUi() {
@@ -199,7 +240,7 @@ class MainActivity : AppCompatActivity() {
         when (uiState) {
             UiState.OFF -> {
                 statusTitle.text = getString(R.string.status_off_title)
-                statusHint.text = getString(R.string.hint_vpn)
+                statusHint.text = ""
                 toggleButton.text = getString(R.string.button_start)
             }
             UiState.STARTING -> {
@@ -214,11 +255,13 @@ class MainActivity : AppCompatActivity() {
             }
             UiState.ERROR -> {
                 statusTitle.text = getString(R.string.error_title)
-                statusHint.text = getString(R.string.error_engine_start)
+                statusHint.text = errorMessage ?: getString(R.string.error_engine_start)
                 toggleButton.text = getString(R.string.button_start)
             }
         }
-        refreshStatsIfOn()
+        if (uiState != UiState.ON) {
+            statsText.text = "—"
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -227,8 +270,7 @@ class MainActivity : AppCompatActivity() {
             if (resultCode == RESULT_OK) {
                 doStart()
             } else {
-                statusHint.text = getString(R.string.not_allowed_hint)
-                Toast.makeText(this, R.string.not_allowed_hint, Toast.LENGTH_SHORT).show()
+                showError(getString(R.string.not_allowed_hint))
             }
         }
     }
@@ -236,7 +278,5 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val REQ_VPN = 1001
         private const val POLL_TIMEOUT = 10 // ~5 s of failed polls
-
-        private const val TAG_STRATEGY = "strategy"
     }
 }
