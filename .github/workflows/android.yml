@@ -164,7 +164,7 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cp "$GITHUB_WORKSPACE/.github/gradle/central-mirror.init.gradle" ~/.gradle/init.d/
           for i in 1 2 3; do
-            if gradle --no-daemon --stacktrace assembleDebug assembleRelease; then
+            if gradle --no-daemon --stacktrace assembleDebug; then
               exit 0
             fi
             echo "gradle attempt $i failed; cooling down 30s before retry"
@@ -184,6 +184,5 @@ jobs:
           name: zapret-discord-youtube-mobile-${{ github.sha }}
           path: |
             android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
           retention-days: 30
           if-no-files-found: error
