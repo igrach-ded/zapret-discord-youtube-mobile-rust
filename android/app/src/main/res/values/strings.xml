@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zapret</string>
+    <string name="tagline">Обход DPI для Discord и YouTube</string>
+    <string name="status_off_title">Обход выключен</string>
+    <string name="status_on_title">Обход подключён</string>
+    <string name="status_starting_title">Подключение…</string>
+    <string name="button_start">Включить обход</string>
+    <string name="button_stop">Выключить обход</string>
+    <string name="strategy_label">Стратегия</string>
+    <string name="strategy_general">Общий</string>
+    <string name="strategy_alt">ALT</string>
+    <string name="strategy_fake">FAKE</string>
+    <string name="strategy_general_desc">Разбиение ClientHello на 2 TLS-записи (рекомендуется)</string>
+    <string name="strategy_alt_desc">3 записи, больше задержки</string>
+    <string name="strategy_fake_desc">4 записи, агрессивный разбиение</string>
+    <string name="stats_title">Статистика</string>
+    <string name="hint_vpn">При включении Android попросит разрешение создать VPN-соединение</string>
+    <string name="hint_test">Проверьте YouTube и Discord после включения</string>
+    <string name="error_title">Ошибка</string>
+    <string name="error_engine_start">Не удалось запустить движок (порт 1080 занят?)</string>
+    <string name="error_tun">Не удалось установить VPN-соединение: %1$s</string>
+    <string name="error_unknown">Неизвестная ошибка</string>
+    <string name="notify_running">Обход активен</string>
+    <string name="notify_starting">Подключение…</string>
+    <string name="notify_stopped">Обход остановлен</string>
+    <string name="notify_error">Ошибка: %1$s</string>
+    <string name="not_allowed_hint">Нужен VPN-сервис</string>
+
+    <string-array name="strategies">
+        <item>@string/strategy_general</item>
+        <item>@string/strategy_alt</item>
+        <item>@string/strategy_fake</item>
+    </string-array>
+    <string-array name="strategy_ids">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+<string name="error_load">Библиотека движка не загрузилась: %1$s</string>
+    <string name="error_foreground">Не удалось запустить foreground-сервис: %1$s</string>
+    <string name="error_hev">Не удалось запустить hev-туннель: %1$s</string>
+</resources>

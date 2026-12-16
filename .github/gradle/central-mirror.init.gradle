@@ -1,0 +1,30 @@
+// Gradle counterpart of the Central mirror. Gradle never reads Maven settings
+// files, so mavenCentral() in a build script still goes to repo.maven.apache.org,
+// which answers the IP ranges of GitHub-hosted runners with 429. This init script
+// points every repository hosted on repo.maven.apache.org at Google's mirror of
+// Central (maven-central.storage-download.googleapis.com).
+//
+// The CI Assemble step copies this into ~/.gradle/init.d, which covers every
+// Gradle build a job starts.
+
+def centralHost = 'repo.maven.apache.org'
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def redirectCentral = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        if (repository.url?.host == centralHost) {
+            repository.url = centralMirror
+        }
+    }
+}
+
+beforeSettings { settings ->
+    redirectCentral(settings.pluginManagement.repositories)
+    redirectCentral(settings.buildscript.repositories)
+    redirectCentral(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects {
+    redirectCentral(buildscript.repositories)
+    redirectCentral(repositories)
+}
