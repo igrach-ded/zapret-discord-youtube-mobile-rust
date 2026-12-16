@@ -28,7 +28,7 @@
 //!   documented pattern, because it is the one entry point that makes
 //!   actual JNI calls.
 
-use jni::errors::ThrowRuntimeExAndDefault;
+use jni::errors::{LogErrorAndDefault, ThrowRuntimeExAndDefault};
 use jni::objects::{JClass, JString};
 use jni::EnvUnowned;
 
@@ -47,12 +47,13 @@ pub unsafe extern "system" fn Java_ru_flowseal_zapret_1mobile_Engine_start<'call
     strategy: i32,
     log_path: JString<'caller>,
 ) -> i32 {
-    // jni 0.22: `JString::try_to_string(env)` is the current pattern for
-    // reading a Java String. A failure anywhere means "no logging" — never
-    // crash the engine over a log path.
+    // jni 0.22: `JString::try_to_string(env)` reads a Java String.
+    // Any failure (including a panic) means "no logging" — never crash the
+    // engine over a log path. `LogErrorAndDefault` logs and returns the
+    // default String instead of throwing an exception at the JVM.
     let path = unowned_env
         .with_env(|env| log_path.try_to_string(env))
-        .unwrap_or_default();
+        .resolve::<LogErrorAndDefault>();
     panic_safe(-1, move || crate::engine::start(port as u16, strategy as usize, &path))
 }
 
