@@ -47,14 +47,11 @@ pub unsafe extern "system" fn Java_ru_flowseal_zapret_1mobile_Engine_start<'call
     strategy: i32,
     log_path: JString<'caller>,
 ) -> i32 {
-    // jni 0.22: `get_string` is deprecated but still works and reads through
-    // the env; `.into()` normalizes JString -> String. A failure anywhere
-    // means "no logging" — never crash the engine over a log path.
+    // jni 0.22: `JString::try_to_string(env)` is the current pattern for
+    // reading a Java String. A failure anywhere means "no logging" — never
+    // crash the engine over a log path.
     let path = unowned_env
-        .with_env(|env| -> Result<String, jni::errors::Error> {
-            let s = env.get_string(&log_path)?;
-            Ok(s.into())
-        })
+        .with_env(|env| log_path.try_to_string(env))
         .unwrap_or_default();
     panic_safe(-1, move || crate::engine::start(port as u16, strategy as usize, &path))
 }
