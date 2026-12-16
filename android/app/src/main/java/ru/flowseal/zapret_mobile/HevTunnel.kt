@@ -7,6 +7,12 @@ import hev.htproxy.TProxyService
  *
  * hev consumes the VpnService TUN file descriptor and forwards all IP
  * traffic to the local Rust SOCKS5 engine (127.0.0.1:1080).
+ *
+ * hev also serves the tun's DNS resolver itself (mapdns): apps are told
+ * to use [DNS_ADDRESS] as their resolver, queries land on the tun, hev
+ * answers them locally (synthetic IPs in the 100.64.0.0/10 range) and
+ * the original domain is carried through to the SOCKS5 engine. This
+ * keeps DNS off SOCKS5 UDP ASSOCIATE, which the engine does not relay.
  */
 object HevTunnel {
 
@@ -15,6 +21,9 @@ object HevTunnel {
     private const val PROXY_HOST = "127.0.0.1"
     private const val PROXY_PORT = 1080
     private const val TAG = "HevTunnel"
+
+    /** Local DNS resolver address served by hev (mapdns). Announced to apps via addDnsServer. */
+    const val DNS_ADDRESS = "198.18.0.2"
 
     fun start(configDir: java.io.File, tunFd: Int): Boolean {
         val conf = java.io.File(configDir, CONFIG_NAME)
@@ -54,6 +63,15 @@ object HevTunnel {
         // hev rewrites the address/routes itself from the TUN fd; the original
         // SOCKS5 client code does not rely on these.
         appendLine("  ipv4: 198.18.0.1")
+        appendLine("mapdns:")
+        // hev answers the tun's DNS resolver itself instead of forwarding
+        // queries through SOCKS5 UDP ASSOCIATE (which the engine does not
+        // relay). Apps are told to use this address via addDnsServer.
+        appendLine("  address: $DNS_ADDRESS")
+        appendLine("  port: 53")
+        appendLine("  network: 100.64.0.0")
+        appendLine("  netmask: 255.192.0.0")
+        appendLine("  cache-size: 10000")
         appendLine("socks5:")
         appendLine("  address: $PROXY_HOST")
         appendLine("  port: $PROXY_PORT")

@@ -1,6 +1,7 @@
 //! SOCKS5 server (RFC 1928) with a TLS ClientHello desync pass-through.
 //!
-//! Supported: CONNECT (0x01), UDP ASSOCIATE (0x03, compliance only).
+//! Supported: CONNECT (0x01) — TCP relay.
+//! UDP ASSOCIATE (0x03) — not relayed; fails fast so apps fall back to TCP.
 //! Authentication: none (this is a localhost-only proxy).
 
 use crate::engine::Counters;
@@ -297,37 +298,18 @@ fn copy_bytes(
 }
 
 // ---------------------------------------------------------------------------
-// UDP ASSOCIATE (compliance / best effort)
+// UDP ASSOCIATE — intentionally not relayed
 // ---------------------------------------------------------------------------
 
-fn handle_udp_associate(stream: &mut TcpStream, stop: &Arc<AtomicBool>) -> IoResult<()> {
-    // Protocol compliance: reply with a localhost relay address and keep
-    // the control connection open until the client closes the association.
-    // Real UDP forwarding is handled by hev directly (UDP_IN_UDP mode does
-    // not route through the SOCKS5 server).
-    let reply = [
-        0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 0,
-    ];
-    stream.write_all(&reply).map_err(|_| Socks5Error)?;
-    stream.flush().map_err(|_| Socks5Error)?;
-
-    let mut buf = [0u8; 1024];
-    loop {
-        if stop.load(Ordering::SeqCst) {
-            return Ok(());
-        }
-        match stream.read(&mut buf) {
-            Ok(0) => return Ok(()),
-            Ok(_) => {}
-            Err(e) => {
-                if e.kind() == std::io::ErrorKind::WouldBlock {
-                    std::thread::sleep(Duration::from_millis(10));
-                    continue;
-                }
-                return Ok(());
-            }
-        }
-    }
+fn handle_udp_associate(stream: &mut TcpStream, _stop: &Arc<AtomicBool>) -> IoResult<()> {
+    // The engine relays TCP over SOCKS5 CONNECT only. UDP is not relayed
+    // through the SOCKS5 server: the tun's DNS resolver is served by hev
+    // itself (mapdns), and other UDP flows (QUIC, video) are not supported
+    // either. A success reply would keep hev waiting for datagrams that
+    // will never arrive; fail fast instead so the flow ends immediately
+    // and apps fall back to TCP.
+    let _ = reply_failed(stream, 0x05); // host unreachable
+    Err(Socks5Error)
 }
 
 // ---------------------------------------------------------------------------

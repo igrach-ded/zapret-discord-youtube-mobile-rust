@@ -227,7 +227,12 @@ class ZapretVpnService : VpnService() {
             .setMtu(TUN_MTU)
             .addAddress(TUN_IPV4, 24)
             .addRoute("0.0.0.0", 0)
-            .addDnsServer("1.1.1.1")
+            // The tun's resolver is served by hev's mapdns (local), not a
+            // public resolver over the tunnel. Sending 1.1.1.1 here would
+            // route DNS through the tunnel as UDP via SOCKS5 UDP ASSOCIATE,
+            // which the engine does not relay — DNS and with it every
+            // HTTPS app (YouTube, Discord) would fail.
+            .addDnsServer(HevTunnel.DNS_ADDRESS)
             .addDisallowedApplication(packageName)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
