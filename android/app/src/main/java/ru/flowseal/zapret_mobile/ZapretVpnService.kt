@@ -192,6 +192,7 @@ class ZapretVpnService : VpnService() {
             // Wait the whole window and require hev to remain alive and
             // report stats; a silent death at startup is then caught.
             Log.i(TAG, "hev log: ${HevTunnel.logFilePath(cacheDir)}")
+            Log.i(TAG, "engine log: ${java.io.File(cacheDir, "engine.log").absolutePath}")
             val deadline = System.currentTimeMillis() + HEALTH_CHECK_WINDOW_MS
             var lastStats: LongArray? = null
             while (System.currentTimeMillis() < deadline) {
