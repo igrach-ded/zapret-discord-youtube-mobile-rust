@@ -12,6 +12,7 @@ import android.widget.TextView
 import android.widget.Toast
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
+import java.io.File
 import android.widget.Button
 
 class MainActivity : AppCompatActivity() {
@@ -54,6 +55,8 @@ class MainActivity : AppCompatActivity() {
         strategySpinner = findViewById(R.id.strategySpinner)
         strategyDesc = findViewById(R.id.strategyDesc)
         statsText = findViewById(R.id.statsText)
+
+        installCrashLogging()
 
         val savedStrategy = prefs.getInt("strategy", 0)
         strategy = when (savedStrategy) {
@@ -262,6 +265,31 @@ class MainActivity : AppCompatActivity() {
         lastStats
     }.also { lastStats = it }
 
+    /**
+     * Writes every uncaught exception to cacheDir/crash.log so a crash that
+     * the sandbox cannot reproduce (native crash, system exception, JVM-side
+     * bug) is readable on the user's device via adb/files access. The process
+     * is still killed afterwards so the system crash reporting still shows
+     * up; this handler only adds the persisted log.
+     */
+    private fun installCrashLogging() {
+        Thread.setDefaultUncaughtExceptionHandler(object : Thread.UncaughtExceptionHandler {
+            override fun uncaughtException(thread: Thread, e: Throwable) {
+                try {
+                    val crashLog = File(cacheDir, CRASH_LOG_NAME)
+                    crashLog.appendText(
+                        "--- ${java.util.Date()} thread=${thread.name} ---\n" +
+                            Log.getStackTraceString(e) + "\n"
+                    )
+                } catch (_: Throwable) {
+                    // best-effort; logging must never throw
+                }
+                Log.e(TAG, "uncaught exception in ${thread.name}", e)
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }
+        })
+    }
+
     private fun showError(message: String) {
         errorMessage = message
         uiState = UiState.ERROR
@@ -312,6 +340,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+        private const val CRASH_LOG_NAME = "crash.log"
         private const val REQ_VPN = 1001
         private const val POLL_TIMEOUT = 10 // ~5 s of failed polls
     }
