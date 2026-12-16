@@ -10,6 +10,7 @@
 
 pub mod cidr;
 pub mod engine;
+pub mod log;
 pub mod native;
 pub mod socks5;
 pub mod strategy;

@@ -13,6 +13,18 @@ use std::time::Duration;
 /// Global engine instance.
 static STATE: Mutex<Option<Box<EngineState>>> = Mutex::new(None);
 
+/// Path of the engine log file, set at start. None when logging disabled.
+static LOG_FILE: Mutex<Option<String>> = Mutex::new(None);
+
+/// Append one line to the engine log (no-op when no path is set).
+/// Never crashes: logging is a debug aid, not a control-flow input.
+pub fn log_event(line: &str) {
+    let path = LOG_FILE.lock().unwrap().clone();
+    if let Some(p) = path {
+        crate::log::log_event(&p, line);
+    }
+}
+
 pub struct Counters {
     pub connections: AtomicU64,
     pub desynced: AtomicU64,
@@ -70,12 +82,17 @@ impl EngineState {
 }
 
 /// Spawn the SOCKS5 engine. Returns 0 on success, -1 on failure.
-pub fn start(port: u16, strategy: usize) -> i32 {
+/// `log_file` is an absolute path to an append-only log file; an empty
+/// string disables logging.
+pub fn start(port: u16, strategy: usize, log_file: &str) -> i32 {
     let strategy = Strategy::from_index(strategy);
     let mut guard = STATE.lock().unwrap();
     if guard.is_some() {
         return -1;
     }
+    let mut log = LOG_FILE.lock().unwrap();
+    *log = if log_file.is_empty() { None } else { Some(log_file.to_string()) };
+    drop(log);
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(_) => return -1,

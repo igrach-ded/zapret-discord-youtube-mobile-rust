@@ -20,6 +20,32 @@ pub enum Target {
     Domain(String, u16),
 }
 
+impl Target {
+    /// "host:port" for logging.
+    pub fn display(&self) -> String {
+        match self {
+            Target::Ip(ip, port) => format!("{}:{}", ip, port),
+            Target::Domain(d, port) => format!("{}:{}", d, port),
+        }
+    }
+}
+
+/// True when the address belongs to the mapdns synthetic range (100.64.0.0/10).
+///
+/// hev reverse-looks-up synthetic IPs via its mapdns cache; when that lookup
+/// fails it forwards the raw synthetic IP to us, which is not routable.
+fn is_synthetic_ipv4(v4: &Ipv4Addr) -> bool {
+    let o = v4.octets();
+    o[0] == 100 && (o[1] & 0xC0) == 0x40
+}
+
+fn is_synthetic_target(target: &Target) -> bool {
+    match target {
+        Target::Ip(IpAddr::V4(v4), _) => is_synthetic_ipv4(v4),
+        _ => false,
+    }
+}
+
 pub struct Socks5Error;
 
 type IoResult<T> = Result<T, Socks5Error>;
@@ -77,8 +103,14 @@ fn handle_inner(
     let target = read_target(stream, atyp).map_err(|_| Socks5Error)?;
 
     match cmd {
-        0x01 => handle_connect(stream, target, strategy, counters, stop),
-        0x03 => handle_udp_associate(stream, stop),
+        0x01 => {
+            crate::engine::log_event(&format!("connect request: {}", target.display()));
+            handle_connect(stream, target, strategy, counters, stop)
+        }
+        0x03 => {
+            crate::engine::log_event(&format!("udp associate aborted (unsupported): {}", target.display()));
+            handle_udp_associate(stream, stop)
+        }
         _ => {
             let _ = reply_failed(stream, 0x07);
             Err(Socks5Error)
@@ -137,13 +169,28 @@ fn handle_connect(
     counters: &Arc<Counters>,
     stop: &Arc<AtomicBool>,
 ) -> IoResult<()> {
+    if is_synthetic_target(&target) {
+        // The mapdns reverse lookup failed in hev, so this is not routable.
+        // Fail fast instead of stalling for 10 s on a bogus connect.
+        crate::engine::log_event(&format!("connect aborted (synthetic IP): {}", target.display()));
+        let _ = reply_failed(stream, 0x05);
+        return Err(Socks5Error);
+    }
+    crate::engine::log_event(&format!("connect attempt: {}", target.display()));
     let mut origin = match connect_target(&target) {
         Ok(s) => s,
-        Err(_) => {
+        Err(e) => {
+            crate::engine::log_event(&format!(
+                "connect FAILED: {} ({}: {})",
+                target.display(),
+                e.kind(),
+                e
+            ));
             let _ = reply_failed(stream, 0x05); // host unreachable
             return Err(Socks5Error);
         }
     };
+    crate::engine::log_event(&format!("connect ok: {}", target.display()));
     let _ = origin.set_nodelay(true);
 
     // Successful reply

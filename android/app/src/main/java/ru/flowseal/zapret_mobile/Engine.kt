@@ -35,9 +35,13 @@ object Engine {
     /** True when the native library is available. */
     val isReady: Boolean get() = loadError == null
 
-    /** Start the SOCKS5 engine on 127.0.0.1:[port]. Returns 0 on success. */
+    /**
+     * Start the SOCKS5 engine on 127.0.0.1:[port]. Returns 0 on success.
+     * [logPath] is an absolute path to an append-only log file; an empty
+     * string disables logging (CLI / tests).
+     */
     @JvmStatic
-    external fun start(port: Int, strategy: Int): Int
+    external fun start(port: Int, strategy: Int, logPath: String): Int
 
     /** Stop the engine. Returns 0 on success. */
     @JvmStatic

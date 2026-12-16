@@ -79,7 +79,7 @@ fn reserve_port() -> u16 {
 fn relays_and_desyncs_hello() {
     let target = spawn_echo();
     let port = reserve_port();
-    assert_eq!(zapret_core::engine::start(port, 0), 0);
+    assert_eq!(zapret_core::engine::start(port, 0, ""), 0);
 
     let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
     client

@@ -159,7 +159,8 @@ class ZapretVpnService : VpnService() {
         try {
             val strategy = prefs.getInt(PREF_STRATEGY, 0)
             Log.i(TAG, "starting engine (strategy=$strategy)")
-            if (Engine.start(PROXY_PORT, strategy) != 0) {
+            val engineLog = java.io.File(cacheDir, "engine.log").absolutePath
+            if (Engine.start(PROXY_PORT, strategy, engineLog) != 0) {
                 failStart(getString(R.string.error_engine_start))
                 return
             }

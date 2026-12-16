@@ -56,7 +56,7 @@ fn main() {
     );
 
     // The engine runs in background threads; keep the process alive.
-    if zapret_core::engine::start(port, strategy) != 0 {
+    if zapret_core::engine::start(port, strategy, "") != 0 {
         eprintln!("zapret: failed to start on port {}", port);
         exit(1);
     }
