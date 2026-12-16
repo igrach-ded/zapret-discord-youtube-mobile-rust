@@ -186,15 +186,23 @@ class ZapretVpnService : VpnService() {
             }
             Log.i(TAG, "hev thread spawned")
 
-            // The hev thread may die immediately (bad config, missing tun).
-            // Verify it is actually alive rather than declaring success.
+            // The hev thread reports running the moment it is created, so
+            // checking once would pass even if hev dies a millisecond later.
+            // Wait the whole window and require hev to remain alive and
+            // report stats; a silent death at startup is then caught.
+            Log.i(TAG, "hev log: ${HevTunnel.logFilePath(cacheDir)}")
             val deadline = System.currentTimeMillis() + HEALTH_CHECK_WINDOW_MS
+            var lastStats: LongArray? = null
             while (System.currentTimeMillis() < deadline) {
                 if (gen != generation) {
                     stopEverything()
                     return
                 }
-                if (HevTunnel.isRunning()) break
+                if (!HevTunnel.isRunning()) {
+                    failStart(getString(R.string.error_hev, "hev thread is not running"))
+                    return
+                }
+                lastStats = HevTunnel.stats()
                 try {
                     Thread.sleep(HEALTH_CHECK_INTERVAL_MS)
                 } catch (e: InterruptedException) {
@@ -211,6 +219,7 @@ class ZapretVpnService : VpnService() {
                 failStart(getString(R.string.error_hev, "hev thread is not running"))
                 return
             }
+            Log.i(TAG, "hev alive; stats tx=${lastStats?.get(0) ?: -1}pkts/${lastStats?.get(1) ?: -1}B rx=${lastStats?.get(2) ?: -1}pkts/${lastStats?.get(3) ?: -1}B")
 
             running = true
             updateNotification(getString(R.string.notify_running))

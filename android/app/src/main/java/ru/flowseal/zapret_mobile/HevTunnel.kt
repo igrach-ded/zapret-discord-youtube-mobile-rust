@@ -21,6 +21,10 @@ object HevTunnel {
     private const val PROXY_HOST = "127.0.0.1"
     private const val PROXY_PORT = 1080
     private const val TAG = "HevTunnel"
+    private const val LOG_FILE_NAME = "hev.log"
+
+    /** Path of the hev log file inside cacheDir (for adb/shell diagnostics). */
+    fun logFilePath(configDir: java.io.File): String = java.io.File(configDir, LOG_FILE_NAME).absolutePath
 
     /** Local DNS resolver address served by hev (mapdns). Announced to apps via addDnsServer. */
     const val DNS_ADDRESS = "198.18.0.2"
@@ -28,7 +32,7 @@ object HevTunnel {
     fun start(configDir: java.io.File, tunFd: Int): Boolean {
         val conf = java.io.File(configDir, CONFIG_NAME)
         try {
-            conf.writeText(buildConfig())
+            conf.writeText(buildConfig(configDir))
         } catch (e: java.io.IOException) {
             android.util.Log.e(TAG, "failed to write config", e)
             return false
@@ -39,6 +43,16 @@ object HevTunnel {
             android.util.Log.e(TAG, "TProxyStartService failed", t)
             false
         }
+    }
+
+    /**
+     * hev packet/byte counters from the native side: [tx_packets, tx_bytes,
+     * rx_packets, rx_bytes], or null when the call fails (e.g. hev is dead).
+     */
+    fun stats(): LongArray? = try {
+        TProxyService.TProxyGetStats()
+    } catch (t: Throwable) {
+        null
     }
 
     fun stop() {
@@ -55,7 +69,11 @@ object HevTunnel {
         false
     }
 
-    private fun buildConfig(): String = buildString {
+    private fun buildConfig(configDir: java.io.File): String = buildString {
+        // hev logs to this file instead of stdout so it can be read with
+        // `adb shell cat <cacheDir>/hev.log` when chasing a dead tunnel.
+        val logFile = java.io.File(configDir, LOG_FILE_NAME).absolutePath
+
         appendLine("tunnel:")
         // hev requires a non-empty name even though the interface is provided by VpnService.
         appendLine("  name: tun0")
@@ -78,6 +96,7 @@ object HevTunnel {
         appendLine("  udp: udp")
         appendLine("misc:")
         appendLine("  task-stack-size: 81920")
-        appendLine("  log-level: warn")
+        appendLine("  log-file: $logFile")
+        appendLine("  log-level: info")
     }
 }

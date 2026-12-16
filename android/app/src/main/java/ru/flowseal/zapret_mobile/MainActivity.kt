@@ -260,7 +260,15 @@ class MainActivity : AppCompatActivity() {
     private fun currentStats(): String = try {
         // The native stats call can return null on JVM-side errors; keep
         // the last good value rather than showing "—".
-        if (Engine.isReady && Engine.running()) Engine.stats() ?: lastStats else "—"
+        val base = if (Engine.isReady && Engine.running()) Engine.stats() ?: lastStats else "—"
+        // hev traffic counters (tx/rx pkts+bytes) for a quick look at what
+        // actually flows through the tunnel.
+        val hev = HevTunnel.stats()
+        if (hev != null && hev.size >= 4 && (hev[0] > 0 || hev[1] > 0 || hev[2] > 0 || hev[3] > 0)) {
+            "$base | hev ↑${hev[1]}B ←${hev[3]}B"
+        } else {
+            base
+        }
     } catch (t: Throwable) {
         lastStats
     }.also { lastStats = it }
