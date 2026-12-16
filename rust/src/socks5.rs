@@ -371,8 +371,13 @@ fn connect_target(target: &Target) -> std::io::Result<TcpStream> {
         }
         Target::Domain(domain, port) => {
             let host = domain.clone();
+            // Preserve the real resolution error instead of swallowing it
+            // with unwrap_or_default() — the log line downstream would
+            // otherwise say "could not resolve" for any resolver failure
+            // (NXDOMAIN, timeout, refused) and leave the cause undiagnosable.
+            let addrs = (host.as_str(), *port).to_socket_addrs()?;
             let mut last_err = None;
-            for addr in (host.as_str(), *port).to_socket_addrs().unwrap_or_default() {
+            for addr in addrs {
                 match TcpStream::connect_timeout(&addr, Duration::from_secs(10)) {
                     Ok(s) => return Ok(s),
                     Err(e) => last_err = Some(e),
@@ -380,10 +385,11 @@ fn connect_target(target: &Target) -> std::io::Result<TcpStream> {
             }
             match last_err {
                 Some(e) => Err(e),
-                None => Err(std::io::Error::new(
-                    std::io::ErrorKind::NotFound,
-                    format!("could not resolve {}", host),
-                )),
+                None => {
+                    let msg = format!("could not resolve {} (no addresses)", host);
+                    crate::engine::log_event(&msg);
+                    Err(std::io::Error::new(std::io::ErrorKind::NotFound, msg))
+                }
             }
         }
     }
